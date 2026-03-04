@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -9,8 +9,10 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Dnt.Commands;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using NuGet.Common;
 using NuGet.Configuration;
 using NuGet.Packaging.Core;
@@ -24,24 +26,31 @@ namespace NgTools;
 
 public static class Program
 {
-	public static async Task Main(string[] args)
+	public static Task Main(string[] args)
 	{
-		Console.WriteLine("Hello, World!");
+		var p = new ServiceCollection()
+			// .AddTransient<IOutput, ConsoleOutput>()
+			.AddCommands()
+			.BuildServiceProvider();
 
-		// MSBuildLocator.RegisterDefaults();
+		return new CommandBuilder().Build(t => p.GetRequiredService(t)).Parse(args).InvokeAsync();
 
-		var rootDir = "/home/marco/workspace/flyingpie/wtq/wtq_1";
-
-		var ngLibs = GetProjectReferences(rootDir);
-
-		var assemblies = await GetAssembliesFromProjectReferencesAsync(ngLibs);
-
-		var analyzers = GetAnalyzersFromAssemblies(assemblies).GroupBy(a => a.Id).Select(g => g.First()).ToList();
-
-		var editorconfig = CreateEditorconfig(analyzers);
-		await File.WriteAllTextAsync(Path.Combine(rootDir, ".globalconfig"), editorconfig);
-
-		var dbg = 2;
+		// Console.WriteLine("Hello, World!");
+		//
+		// // MSBuildLocator.RegisterDefaults();
+		//
+		// var rootDir = "/home/marco/workspace/flyingpie/wtq_1";
+		//
+		// var ngLibs = GetProjectReferences(rootDir);
+		//
+		// var assemblies = await GetAssembliesFromProjectReferencesAsync(ngLibs);
+		//
+		// var analyzers = GetAnalyzersFromAssemblies(assemblies).GroupBy(a => a.Id).Select(g => g.First()).ToList();
+		//
+		// var editorconfig = CreateEditorconfig(analyzers);
+		// await File.WriteAllTextAsync(Path.Combine(rootDir, ".globalconfig"), editorconfig);
+		//
+		// var dbg = 2;
 	}
 
 	private static IEnumerable<LockFileLibrary> GetProjectReferences(string rootDir)
@@ -76,7 +85,6 @@ public static class Program
 		return asses.GroupBy(a => a.FullName).Select(g => g.First()).ToList();
 	}
 
-
 	private static IEnumerable<AnalyzerRule> GetAnalyzersFromAssemblies(IEnumerable<Assembly> assemblies)
 	{
 		foreach (var type in assemblies.SelectMany(a => a.GetTypes()))
@@ -95,7 +103,8 @@ public static class Program
 					diagnostic.HelpLinkUri,
 					diagnostic.IsEnabledByDefault,
 					diagnostic.DefaultSeverity,
-					diagnostic.IsEnabledByDefault ? diagnostic.DefaultSeverity : null);
+					diagnostic.IsEnabledByDefault ? diagnostic.DefaultSeverity : null
+				);
 			}
 		}
 	}
@@ -119,13 +128,7 @@ public static class Program
 		{
 			// Download the package
 			using var packageStream = new MemoryStream();
-			_ = await resource.CopyNupkgToStreamAsync(
-				packageId,
-				version,
-				packageStream,
-				cache,
-				logger,
-				cancellationToken);
+			_ = await resource.CopyNupkgToStreamAsync(packageId, version, packageStream, cache, logger, cancellationToken);
 
 			_ = packageStream.Seek(0, SeekOrigin.Begin);
 
@@ -138,7 +141,8 @@ public static class Program
 				parentId: Guid.Empty,
 				ClientPolicyContext.GetClientPolicy(settings, logger),
 				logger,
-				cancellationToken);
+				cancellationToken
+			);
 		}
 
 		// Load all analyzers DLLs from the NuGet packages
@@ -183,7 +187,9 @@ public static class Program
 			// sb.AppendLine($"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
 
 			var prefix = $"dotnet_diagnostic.{rule.Id}.severity";
-			sb.AppendLine($"{prefix.PadRight(40 + maxIdLength, ' ')} = {GetSeverity(severity).PadRight(15, ' ')} # {rule.Id.PadRight(maxIdLength + 4, ' ')}: {rule.Title?.Trim()}");
+			sb.AppendLine(
+				$"{prefix.PadRight(40 + maxIdLength, ' ')} = {GetSeverity(severity).PadRight(15, ' ')} # {rule.Id.PadRight(maxIdLength + 4, ' ')}: {rule.Title?.Trim()}"
+			);
 			// sb.AppendLine();
 		}
 
@@ -279,7 +285,9 @@ public static class Program
 							diagnosticSeverity = severity;
 						}
 
-						rules.Add(new AnalyzerConfiguration(match.Groups["RuleId"].Value, currentComment.Skip(1).ToArray(), diagnosticSeverity));
+						rules.Add(
+							new AnalyzerConfiguration(match.Groups["RuleId"].Value, currentComment.Skip(1).ToArray(), diagnosticSeverity)
+						);
 					}
 					else
 					{
@@ -303,9 +311,7 @@ public static class Program
 				}
 			}
 		}
-		catch
-		{
-		}
+		catch { }
 
 		return (rules.ToArray(), unknowns.ToArray());
 	}
@@ -313,4 +319,28 @@ public static class Program
 
 internal sealed record AnalyzerConfiguration(string Id, string[] Comments, DiagnosticSeverity? Severity);
 
-internal sealed record AnalyzerRule(string Id, string Title, string? Url, bool Enabled, DiagnosticSeverity DefaultSeverity, DiagnosticSeverity? DefaultEffectiveSeverity);
+internal sealed record AnalyzerRule(
+	string Id,
+	string Title,
+	string? Url,
+	bool Enabled,
+	DiagnosticSeverity DefaultSeverity,
+	DiagnosticSeverity? DefaultEffectiveSeverity
+);
+
+public static class ConfigurationExtensions
+{
+	public static IServiceCollection AddCommands(this IServiceCollection services)
+	{
+		ArgumentNullException.ThrowIfNull(services);
+
+		var types = typeof(AppRootCommand).Assembly.GetTypes().Where(t => !t.IsAbstract).ToList();
+
+		foreach (var t in types)
+		{
+			services.AddTransient(t);
+		}
+
+		return services;
+	}
+}
