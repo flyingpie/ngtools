@@ -1,7 +1,6 @@
-using System.Threading.Tasks;
 using NuGet.Common;
 
-namespace Dnt.Utils;
+namespace DnTools.Utils;
 
 public class NuGetLogger : LoggerBase
 {

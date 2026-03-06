@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Dnt.Utils;
+using DnTools.Utils;
 using Newtonsoft.Json;
 using NuGet.Common;
 using NuGet.Configuration;
@@ -12,7 +12,7 @@ using NuGet.Protocol;
 using NuGet.Protocol.Core.Types;
 using NuGet.Versioning;
 
-namespace Dnt.NuGet;
+namespace DnTools.NuGet;
 
 public class NuGetClient : IDisposable
 {

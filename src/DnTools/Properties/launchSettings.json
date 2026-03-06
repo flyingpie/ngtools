@@ -1,0 +1,8 @@
+{
+	"profiles": {
+		"CLI": {
+			"commandName": "Project",
+			"commandLineArgs": "p list-packages -p /home/marco/workspace/flyingpie/piper_1/"
+		}
+	}
+}

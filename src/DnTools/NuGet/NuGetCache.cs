@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Dnt.NuGet;
+namespace DnTools.NuGet;
 
 public class NuGetCache
 {

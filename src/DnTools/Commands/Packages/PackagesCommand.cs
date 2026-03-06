@@ -1,9 +1,4 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using DeclarativeCommandLine;
-
-namespace Dnt.Commands.Packages;
+namespace DnTools.Commands.Packages;
 
 [Command(Parent = typeof(AppRootCommand), Aliases = ["p"])]
 public class PackagesCommand : IAsyncCommand

@@ -1,6 +1,6 @@
 using NuGet.Versioning;
 
-namespace Dnt.NuGet;
+namespace DnTools.NuGet;
 
 public class NuGetPackageUpdate
 {

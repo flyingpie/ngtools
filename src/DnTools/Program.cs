@@ -9,7 +9,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Dnt.Commands;
+using DnTools.Commands;
+using DnTools.Commands.Packages;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,14 +27,17 @@ namespace NgTools;
 
 public static class Program
 {
-	public static Task Main(string[] args)
+	public static async Task Main(string[] args)
 	{
-		var p = new ServiceCollection()
-			// .AddTransient<IOutput, ConsoleOutput>()
-			.AddCommands()
-			.BuildServiceProvider();
+		await new TestCommand().ExecuteAsync();
+		return;
 
-		return new CommandBuilder().Build(t => p.GetRequiredService(t)).Parse(args).InvokeAsync();
+		// var p = new ServiceCollection()
+		// 	// .AddTransient<IOutput, ConsoleOutput>()
+		// 	.AddCommands()
+		// 	.BuildServiceProvider();
+		//
+		// return await new CommandBuilder().Build(t => p.GetRequiredService(t)).Parse(args).InvokeAsync();
 
 		// Console.WriteLine("Hello, World!");
 		//

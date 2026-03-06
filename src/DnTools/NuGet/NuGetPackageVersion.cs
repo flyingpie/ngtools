@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using NuGet.Versioning;
 
-namespace Dnt.NuGet;
+namespace DnTools.NuGet;
 
 public class NuGetPackageVersion
 {
