@@ -27,17 +27,17 @@ namespace NgTools;
 
 public static class Program
 {
-	public static async Task Main(string[] args)
+	public static async Task<int> Main(string[] args)
 	{
-		await new TestCommand().ExecuteAsync();
-		return;
+		// await new TestCommand().ExecuteAsync();
+		// return;
 
-		// var p = new ServiceCollection()
-		// 	// .AddTransient<IOutput, ConsoleOutput>()
-		// 	.AddCommands()
-		// 	.BuildServiceProvider();
-		//
-		// return await new CommandBuilder().Build(t => p.GetRequiredService(t)).Parse(args).InvokeAsync();
+		var p = new ServiceCollection()
+			// .AddTransient<IOutput, ConsoleOutput>()
+			.AddCommands()
+			.BuildServiceProvider();
+
+		return await new CommandBuilder().Build(t => p.GetRequiredService(t)).Parse(args).InvokeAsync();
 
 		// Console.WriteLine("Hello, World!");
 		//

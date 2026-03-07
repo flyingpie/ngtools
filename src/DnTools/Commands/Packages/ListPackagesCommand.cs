@@ -16,14 +16,14 @@ public class ListPackagesCommand : IAsyncCommand
 	[Option(Description = "Filter packages to update.")]
 	public string? PackageId { get; set; }
 
-	[Option(Aliases = ["-o"], Description = "Write list to a CSV file.")]
-	public string? OutputCsv { get; set; }
+	// [Option(Aliases = ["-o"], Description = "Write list to a CSV file.")]
+	// public string? OutputCsv { get; set; }
 
-	[Option(Description = "Show only packages that cannot be found in a source.")]
-	public bool MissingOnly { get; set; }
+	// [Option(Description = "Show only packages that cannot be found in a source.")]
+	// public bool MissingOnly { get; set; }
 
-	[Option(Description = "Show only packages that can be updated.")]
-	public bool WithUpdatesOnly { get; set; }
+	// [Option(Description = "Show only packages that can be updated.")]
+	// public bool WithUpdatesOnly { get; set; }
 
 	public async Task ExecuteAsync(CancellationToken ct = default)
 	{
@@ -45,96 +45,60 @@ public class ListPackagesCommand : IAsyncCommand
 			var package = packageRef;
 			if (packageIdFilter.IsMatch(package.PackageId))
 			{
-				if (!NuGetVersion.TryParse(package.Version, out var version))
-				{
-					Console.WriteLine($"Nooo");
-					// Log.Warning<string, string>(
-					// 	"Could not parse NuGet package '{package}' version '{version}'",
-					// 	package.PackageId,
-					// 	package.Version
-					// );
-					continue;
-				}
+				// if (!NuGetVersion.TryParse(package.Version, out var version))
+				// {
+				// 	Console.WriteLine($"Nooo {package.Version}");
+				// 	// Log.Warning<string, string>(
+				// 	// 	"Could not parse NuGet package '{package}' version '{version}'",
+				// 	// 	package.PackageId,
+				// 	// 	package.Version
+				// 	// );
+				// 	continue;
+				// }
 
 				var nugetClient = NuGetClient.UsingSettingsFromDir(Path.GetDirectoryName(package.PathToCsProj));
 
-				try
-				{
-					NuGetPackageUpdate getPackageUpdate = await nugetClient.CheckForPackageUpdateAsync(package.PackageId, version);
+				var getPackageUpdate = await nugetClient.CheckForPackageUpdateAsync(package.PackageId, package.VersionParsed);
 
-					if (this.MissingOnly)
-					{
-						if ((SemanticVersion)getPackageUpdate.LatestVersion != (SemanticVersion)null)
-							continue;
-					}
+				// if (this.MissingOnly && (SemanticVersion)getPackageUpdate.LatestVersion != (SemanticVersion)null)
+				// 	continue;
+				//
+				// if (this.WithUpdatesOnly && !getPackageUpdate.HasUpdate && !getPackageUpdate.HasUpdateSameMajor)
+				// 	continue;
 
-					if (this.WithUpdatesOnly && !getPackageUpdate.HasUpdate)
-					{
-						if (!getPackageUpdate.HasUpdateSameMajor)
-							continue;
-					}
-
-					ListPackagesCommand.Row row1 = new ListPackagesCommand.Row();
-					row1.PackageId = getPackageUpdate.PackageId;
-					string pathToCsProj = package.PathToCsProj;
-					int length1 = pathToCsProj.Length;
-					int length2 = this.PathToProjects.Length;
-					int num = length2;
-					int length3 = length1 - num;
-					row1.PathToCsProj = pathToCsProj.Substring(length2, length3);
-					row1.CurrentVersion = ((object)getPackageUpdate.CurrentVersion).ToString();
-					row1.LatestVersion = ((object)getPackageUpdate.LatestVersion)?.ToString() ?? "! (not found)";
-					row1.LatestVersionSameMajor = ((object)getPackageUpdate.LatestVersionSameMajor)?.ToString() ?? "! (not found)";
-					row1.Sources = string.Join(
-						", ",
-						nugetClient.PackageSources.Select<PackageSource, string>((Func<PackageSource, string>)(src => src.Name))
-					);
-					ListPackagesCommand.Row row2 = row1;
-					rows.Add(row2);
-					if ((SemanticVersion)getPackageUpdate.LatestVersion != (SemanticVersion)null)
-						row2.LatestVersion = $"{(getPackageUpdate.HasUpdate ? "^ " : "  ")}{getPackageUpdate.LatestVersion}";
-					if ((SemanticVersion)getPackageUpdate.LatestVersionSameMajor != (SemanticVersion)null)
-						row2.LatestVersionSameMajor =
-							$"{(getPackageUpdate.HasUpdateSameMajor ? "^ " : "  ")}{getPackageUpdate.LatestVersionSameMajor}";
-					if (
-						(SemanticVersion)getPackageUpdate.LatestVersion == (SemanticVersion)null
-						|| (SemanticVersion)getPackageUpdate.LatestVersionSameMajor == (SemanticVersion)null
-					)
-					{
-						row2.Upd = "!";
-					}
-					else
-					{
-						if (!getPackageUpdate.HasUpdate)
-						{
-							if (!getPackageUpdate.HasUpdateSameMajor)
-								goto label_24;
-						}
-						row2.Upd = "^";
-					}
-				}
-				finally
-				{
-					nugetClient?.Dispose();
-				}
-				label_24:
-				nugetClient = (NuGetClient)null;
-				package = (PackageRef)null;
+				ListPackagesCommand.Row row1 = new ListPackagesCommand.Row();
+				row1.PackageId = getPackageUpdate.PackageId;
+				string pathToCsProj = package.PathToCsProj;
+				int length1 = pathToCsProj.Length;
+				int length2 = this.PathToProjects.Length;
+				int num = length2;
+				int length3 = length1 - num;
+				row1.PathToCsProj = pathToCsProj.Substring(length2, length3);
+				row1.CurrentVersion = getPackageUpdate.CurrentVersion;
+				// row1.LatestVersion = ((object)getPackageUpdate.LatestVersion)?.ToString() ?? "! (not found)";
+				// row1.LatestVersionSameMajor = ((object)getPackageUpdate.LatestVersionSameMajor)?.ToString() ?? "! (not found)";
+				// row1.Sources = string.Join(
+				// 	", ",
+				// 	nugetClient.PackageSources.Select<PackageSource, string>((Func<PackageSource, string>)(src => src.Name))
+				// );
+				// ListPackagesCommand.Row row2 = row1;
+				// rows.Add(row2);
+				// if ((SemanticVersion)getPackageUpdate.LatestVersion != (SemanticVersion)null)
+				// 	row2.LatestVersion = $"{(getPackageUpdate.HasUpdate ? "^ " : "  ")}{getPackageUpdate.LatestVersion}";
+				// if ((SemanticVersion)getPackageUpdate.LatestVersionSameMajor != (SemanticVersion)null)
+				// 	row2.LatestVersionSameMajor =
+				// 		$"{(getPackageUpdate.HasUpdateSameMajor ? "^ " : "  ")}{getPackageUpdate.LatestVersionSameMajor}";
+				// if (
+				// 	(SemanticVersion)getPackageUpdate.LatestVersion == (SemanticVersion)null
+				// 	|| (SemanticVersion)getPackageUpdate.LatestVersionSameMajor == (SemanticVersion)null
+				// )
+				// {
+				// 	row2.Upd = "!";
+				// }
 			}
 		}
-		ConsoleTable consoleTable = rows.ToConsoleTable<ListPackagesCommand.Row>();
-		consoleTable.Print();
-		if (string.IsNullOrWhiteSpace(this.OutputCsv))
-		{
-			packageIdFilter = (Filter)null;
-			rows = (List<ListPackagesCommand.Row>)null;
-		}
-		else
-		{
-			consoleTable.ToCsvFile(this.OutputCsv);
-			packageIdFilter = (Filter)null;
-			rows = (List<ListPackagesCommand.Row>)null;
-		}
+
+		rows.ToConsoleTable<ListPackagesCommand.Row>().Print();
 	}
 
 	public class Row
@@ -145,7 +109,7 @@ public class ListPackagesCommand : IAsyncCommand
 
 		public string PackageId { get; set; }
 
-		public string CurrentVersion { get; set; }
+		public NuGetVersion? CurrentVersion { get; set; }
 
 		public string? LatestVersionSameMajor { get; set; }
 

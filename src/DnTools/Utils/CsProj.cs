@@ -8,34 +8,74 @@ public static class CsProj
 	public static IEnumerable<PackageRef> GetCSProjPackagesFromDirectory(string rootPath)
 	{
 		rootPath = !string.IsNullOrWhiteSpace(rootPath) ? Path.GetFullPath(rootPath) : throw new ArgumentNullException();
-		return Directory.Exists(rootPath)
-			? ((IEnumerable<string>)Directory.GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories)).SelectMany<string, PackageRef>(
-				(Func<string, IEnumerable<PackageRef>>)(path => CsProj.GetCsProjPackagesFromFile(path))
-			)
-			: throw new InvalidOperationException($"Directory '{rootPath}' does not exist.");
+
+		if (!Directory.Exists(rootPath))
+		{
+			throw new InvalidOperationException($"Directory '{rootPath}' does not exist.");
+		}
+
+		// var res = new List<PackageRef>();
+
+		// res.AddRange(
+		return Directory.GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories).SelectMany(path => CsProj.GetCsProjPackagesFromFile(path));
+		// );
+
+		// // Directory.Packages.props
+		// res.AddRange(
+		// 	Directory
+		// 		.GetFiles(rootPath, "Directory.Packages.props", SearchOption.AllDirectories)
+		// 		.SelectMany(path => CsProj.GetCsProjPackagesFromFile(path))
+		// );
+
+		// return res;
 	}
 
 	public static IEnumerable<PackageRef> GetCsProjPackagesFromFile(string pathToCsProj)
 	{
 		foreach (
-			XElement xelement in XDocument
+			var xelement in XDocument
 				.Load(pathToCsProj)
 				.Descendants()
-				.Where<XElement>((Func<XElement, bool>)(d => d.Name.LocalName == "PackageReference"))
+				.Where(d => d.Name.LocalName == "PackageReference" || d.Name.LocalName == "PackageVersion")
 		)
 		{
 			Path.GetDirectoryName(pathToCsProj);
-			string str1 = xelement.Attribute((XName)"Include")?.Value;
-			string str2 = xelement.Attribute((XName)"Version")?.Value;
-			if (!string.IsNullOrWhiteSpace(str1) && !string.IsNullOrWhiteSpace(str2))
-				yield return new PackageRef()
-				{
-					PathToCsProj = pathToCsProj,
-					PackageId = str1,
-					Version = str2,
-				};
+
+			var refType = xelement.Name.LocalName == "PackageReference" ? PackageRefType.PackageReference : PackageRefType.PackageVersion;
+			var refInclude = xelement.Attribute((XName)"Include")?.Value;
+			var refVersion = xelement.Attribute((XName)"Version")?.Value;
+
+			yield return new PackageRef()
+			{
+				PackageId = refInclude,
+				PackageRefType = refType,
+				PathToCsProj = pathToCsProj,
+				Version = refVersion,
+			};
 		}
 	}
+
+	// public static IEnumerable<PackageRef> GetPackagesPropsPackagesFromFile(string pathToProps)
+	// {
+	// 	foreach (
+	// 		var xelement in XDocument
+	// 			.Load(pathToProps)
+	// 			.Descendants()
+	// 			.Where<XElement>((Func<XElement, bool>)(d => d.Name.LocalName == "PackageVersion"))
+	// 	)
+	// 	{
+	// 		Path.GetDirectoryName(pathToProps);
+	// 		string str1 = xelement.Attribute((XName)"Include")?.Value;
+	// 		string str2 = xelement.Attribute((XName)"Version")?.Value;
+	// 		if (!string.IsNullOrWhiteSpace(str1) && !string.IsNullOrWhiteSpace(str2))
+	// 			yield return new PackageRef()
+	// 			{
+	// 				PathToCsProj = pathToProps,
+	// 				PackageId = str1,
+	// 				Version = str2,
+	// 			};
+	// 	}
+	// }
 
 	public static void ReplacePackage(string pathToCsProj, string oldPackageId, string newPackageId, string newVersion)
 	{
