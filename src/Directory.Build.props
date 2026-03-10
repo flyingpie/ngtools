@@ -6,7 +6,11 @@
 		<Nullable>enable</Nullable>
 
 		<!-- Put any generated stuff (including "bin" and  "obj" folders, and NuGet packages) in an "artifacts" folder, instead of spread out across the source. -->
-		<ArtifactsPath>$(MSBuildThisFileDirectory)/../artifacts</ArtifactsPath>
+		<ArtifactsPath>$(MSBuildThisFileDirectory)/../art</ArtifactsPath>
+		<BasePath>$(MSBuildThisFileDirectory)/../out/$(MSBuildProjectName)</BasePath>
+		<BaseOutputPath>$(BasePath)/bin</BaseOutputPath>
+		<BaseIntermediateOutputPath>$(BasePath)/obj</BaseIntermediateOutputPath>
+		<OutputPath>$(BasePath)/bin</OutputPath>
 
 		<!-- Debug symbols -->
 		<DebugType>embedded</DebugType>
@@ -36,7 +40,15 @@
 		Analyzers
 	-->
 	<ItemGroup>
-		<PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive"/>
-		<PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive"/>
+		<PackageReference
+			Include="Microsoft.VisualStudio.Threading.Analyzers"
+			PrivateAssets="all"
+			IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive"
+		/>
+		<PackageReference
+			Include="SonarAnalyzer.CSharp"
+			PrivateAssets="all"
+			IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive"
+		/>
 	</ItemGroup>
 </Project>

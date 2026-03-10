@@ -5,6 +5,8 @@ namespace DnTools.Utils;
 
 public static class CsProj
 {
+	private static readonly List<string> Extensions = new([".csproj", "Directory.Packages.props"]);
+
 	public static IEnumerable<PackageRef> GetCSProjPackagesFromDirectory(string rootPath)
 	{
 		rootPath = !string.IsNullOrWhiteSpace(rootPath) ? Path.GetFullPath(rootPath) : throw new ArgumentNullException();
@@ -17,7 +19,13 @@ public static class CsProj
 		// var res = new List<PackageRef>();
 
 		// res.AddRange(
-		return Directory.GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories).SelectMany(path => CsProj.GetCsProjPackagesFromFile(path));
+		return Directory
+			.EnumerateFiles(rootPath, string.Empty, SearchOption.AllDirectories)
+			.Where(f => Extensions.Any(ext => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+			// .GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories)
+			.SelectMany(path => CsProj.GetCsProjPackagesFromFile(path))
+			.Where(pkg => !string.IsNullOrWhiteSpace(pkg.PackageId))
+		;
 		// );
 
 		// // Directory.Packages.props
@@ -116,7 +124,7 @@ public static class CsProj
 		XDocument xml = XDocument.Load(pathToCsProj);
 		foreach (
 			XElement xelement in xml.Descendants()
-				.Where<XElement>((Func<XElement, bool>)(d => d.Name.LocalName == "PackageReference"))
+				.Where<XElement>((Func<XElement, bool>)(d => d.Name.LocalName == "PackageReference" || d.Name.LocalName == "PackageVersion"))
 				.ToList<XElement>()
 		)
 		{

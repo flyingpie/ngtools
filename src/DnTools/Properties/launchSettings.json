@@ -2,7 +2,7 @@
 	"profiles": {
 		"CLI": {
 			"commandName": "Project",
-			"commandLineArgs": "p list-packages -p /home/marco/workspace/flyingpie/piper_1/"
+			"commandLineArgs": "pkg list -p /home/marco/workspace/flyingpie/piper_1/"
 		}
 	}
 }
