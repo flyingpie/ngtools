@@ -7,7 +7,7 @@ namespace DnTools.Utils.OutputWriters;
 /// </summary>
 public class JsonOutputWriter : IOutputWriter
 {
-	private readonly JsonSerializerOptions _options = new() { WriteIndented = true };
+	private readonly JsonSerializerOptions _options = new() { WriteIndented = false };
 
 	public void Print<T>(ICollection<T> items)
 	{

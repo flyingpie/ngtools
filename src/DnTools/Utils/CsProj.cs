@@ -24,8 +24,7 @@ public static class CsProj
 			.Where(f => Extensions.Any(ext => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
 			// .GetFiles(rootPath, "*.csproj", SearchOption.AllDirectories)
 			.SelectMany(path => CsProj.GetCsProjPackagesFromFile(path))
-			.Where(pkg => !string.IsNullOrWhiteSpace(pkg.PackageId))
-		;
+			.Where(pkg => !string.IsNullOrWhiteSpace(pkg.PackageId));
 		// );
 
 		// // Directory.Packages.props
@@ -124,7 +123,9 @@ public static class CsProj
 		XDocument xml = XDocument.Load(pathToCsProj);
 		foreach (
 			XElement xelement in xml.Descendants()
-				.Where<XElement>((Func<XElement, bool>)(d => d.Name.LocalName == "PackageReference" || d.Name.LocalName == "PackageVersion"))
+				.Where<XElement>(
+					(Func<XElement, bool>)(d => d.Name.LocalName == "PackageReference" || d.Name.LocalName == "PackageVersion")
+				)
 				.ToList<XElement>()
 		)
 		{

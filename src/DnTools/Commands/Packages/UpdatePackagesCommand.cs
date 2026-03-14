@@ -70,7 +70,8 @@ public class UpdatePackagesCommand : AppBaseCommand, IAsyncCommand
 				package = (PackageRef)null;
 			}
 		}
-		result.ToConsoleTable<UpdatePackagesCommand.Row>().Print();
+		Output.Print(result);
+		// result.ToConsoleTable<UpdatePackagesCommand.Row>().Print();
 		packageIdFilter = (Filter)null;
 		result = (List<UpdatePackagesCommand.Row>)null;
 	}

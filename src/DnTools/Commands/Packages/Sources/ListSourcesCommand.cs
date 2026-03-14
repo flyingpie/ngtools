@@ -1,29 +1,27 @@
 using DnTools.NuGet;
 using DnTools.Utils;
+using DnTools.Utils.OutputWriters;
 
 namespace DnTools.Commands.Packages.Sources;
 
-[Command("list", Parent = typeof(SourcesCommand))]
-public class ListSourcesCommand : IAsyncCommand
+[Command("list", Parent = typeof(SourcesCommand), Description = "List NuGet sources that are active in the specified directory.")]
+public class ListSourcesCommand(IOutputWriter outp) : IAsyncCommand
 {
-	public Task ExecuteAsync(CancellationToken ct = default)
+	[Option(Aliases = ["-p"], DefaultValue = ".", Description = "Path to directory to check sources for.")]
+	public string PathToDirectory { get; set; } = null!;
+
+	public async Task ExecuteAsync(CancellationToken ct = default)
 	{
-		return Task.CompletedTask;
-	}
+		PathToDirectory = Path.GetFullPath(PathToDirectory);
 
-	[Option("-p", "path-to-directory", DefaultValue = ".", Description = "Path to directory to check sources for.")]
-	public string? PathToDirectory { [return: NotNull] get; set; }
+		var nugetClient = NuGetClient.UsingSettingsFromDir(PathToDirectory);
 
-	public async Task ExecuteAsync()
-	{
-		this.PathToDirectory = Path.GetFullPath(this.PathToDirectory);
-		List<ListSourcesCommand.Row> res;
-		var nugetClient = NuGetClient.UsingSettingsFromDir(this.PathToDirectory);
+		var res = new List<Row>();
 
-		res = new List<ListSourcesCommand.Row>();
 		foreach (var source in nugetClient.PackageSources)
 		{
-			bool flag = await nugetClient.IsPackageSourceQueryableAsync(source);
+			var flag = await nugetClient.IsPackageSourceQueryableAsync(source);
+
 			res.Add(
 				new ListSourcesCommand.Row()
 				{
@@ -37,9 +35,7 @@ public class ListSourcesCommand : IAsyncCommand
 			);
 		}
 
-		res.ToConsoleTable<ListSourcesCommand.Row>().Print();
-
-		res = (List<ListSourcesCommand.Row>)null;
+		outp.Print(res);
 	}
 
 	public class Row

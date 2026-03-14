@@ -29,12 +29,9 @@ public class ListAnalyzersCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCo
 	[Option]
 	public bool AsEditorconfig { get; set; }
 
+
 	public async Task ExecuteAsync(CancellationToken ct = default)
 	{
-		// MSBuildLocator.RegisterDefaults();
-
-		// var rootDir = "/home/marco/workspace/flyingpie/wtq_1";
-
 		var ngLibs = GetProjectReferences(PathToProjects);
 
 		var assemblies = await GetAssembliesFromProjectReferencesAsync(ngLibs);
@@ -42,7 +39,6 @@ public class ListAnalyzersCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCo
 		var analyzers = GetAnalyzersFromAssemblies(assemblies).GroupBy(a => a.Id).Select(g => g.First()).OrderBy(a => a.Id).ToList();
 
 		var editorconfig = CreateEditorconfig(analyzers);
-		// await File.WriteAllTextAsync(Path.Combine(rootDir, ".globalconfig"), editorconfig);
 
 		if (AsEditorconfig)
 		{
@@ -58,8 +54,7 @@ public class ListAnalyzersCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCo
 
 	private IEnumerable<LockFileLibrary> GetProjectReferences(string rootDir)
 	{
-		var projectAssetJsons = Directory.GetFiles(rootDir, "project.assets.json", SearchOption.AllDirectories);
-		foreach (var projectAssetJson in projectAssetJsons)
+		foreach (var projectAssetJson in Directory.GetFiles(rootDir, "project.assets.json", SearchOption.AllDirectories))
 		{
 			var lockFile = LockFileUtilities.GetLockFile(projectAssetJson, NullLogger.Instance);
 			foreach (var lib in lockFile.Libraries)
@@ -79,10 +74,7 @@ public class ListAnalyzersCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCo
 				continue;
 			}
 
-			// Console.WriteLine($"LIB:[{lib.Type}] {lib.Name} {lib.Version}");
-
-			var ass = await GetAnalyzerReferences(lib.Name, lib.Version);
-			asses.AddRange(ass);
+			asses.AddRange(await GetAnalyzerReferences(lib.Name, lib.Version));
 		}
 
 		return asses.GroupBy(a => a.FullName).Select(g => g.First()).ToList();
@@ -152,8 +144,7 @@ public class ListAnalyzersCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCo
 
 		// Load all analyzers DLLs from the NuGet packages
 		var result = new List<Assembly>();
-		var groups = package.PackageReader.GetFiles("analyzers").GroupBy(Path.GetDirectoryName).ToArray();
-		foreach (var group in groups)
+		foreach (var group in package.PackageReader.GetFiles("analyzers").GroupBy(Path.GetDirectoryName).ToArray())
 		{
 			var context = new AssemblyLoadContext(null);
 			foreach (var file in group)
@@ -179,158 +170,39 @@ public class ListAnalyzersCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCo
 		var sb = new StringBuilder();
 		foreach (var rule in rules.OrderBy(rule => rule.Id).ThenBy(rule => rule.Title))
 		{
-			// var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
-			// var severity = currentRuleConfiguration != null ? currentRuleConfiguration.Severity : rule.DefaultEffectiveSeverity;
 			var severity = rule.DefaultEffectiveSeverity;
-
-			// sb.AppendLine($"# {rule.Id}: {rule.Title?.TrimEnd()}".TrimEnd());
-			// if (!string.IsNullOrEmpty(rule.Url))
-			// {
-			// 	sb.AppendLine($"# Help link: {rule.Url?.TrimEnd()}");
-			// }
-			//
-			// sb.AppendLine($"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
-
 			var prefix = $"dotnet_diagnostic.{rule.Id}.severity";
 			sb.AppendLine(
-				$"{prefix.PadRight(40 + maxIdLength, ' ')} = {GetSeverity(severity).PadRight(15, ' ')} # {rule.Id.PadRight(maxIdLength + 4, ' ')}: {rule.Title?.Trim()}"
+				$"{prefix.PadRight(40 + maxIdLength, ' ')} = {GetSeverityString(severity).PadRight(15, ' ')} # {rule.Id.PadRight(maxIdLength + 4, ' ')}: {rule.Title?.Trim()}"
 			);
-			// sb.AppendLine();
 		}
 
 		var text = sb.ToString().ReplaceLineEndings("\n");
-		// if (File.Exists(configurationFilePath))
-		// {
-		// 	if ((await File.ReadAllTextAsync(configurationFilePath, cancellationToken)).ReplaceLineEndings("\n") == text)
-		// 	{
-		// 		return;
-		// 	}
-		// }
-
-		// configurationFilePath.CreateParentDirectory();
-		// await File.WriteAllTextAsync(configurationFilePath, text, cancellationToken);
-		// _ = Interlocked.Increment(ref writtenFiles);
-
-		static string GetSeverity(DiagnosticSeverity? severity)
-		{
-			return severity switch
-			{
-				null => "none",
-				DiagnosticSeverity.Hidden => "silent",
-				DiagnosticSeverity.Info => "suggestion",
-				DiagnosticSeverity.Warning => "warning",
-				DiagnosticSeverity.Error => "error",
-				_ => throw new Exception($"Severity '{severity}' is not supported"),
-			};
-		}
 
 		return sb.ToString();
 	}
 
-	private static (AnalyzerConfiguration[] Rules, string[] Unknowns) GetConfiguration(string editorconfig)
-	{
-		var rules = new List<AnalyzerConfiguration>();
-		var unknowns = new List<string>();
-
-		var currentComment = new List<string>();
-		try
+	private static string GetSeverityString(DiagnosticSeverity? severity) =>
+		severity switch
 		{
-			var lines = File.ReadAllLines(editorconfig);
+			null => "none",
+			DiagnosticSeverity.Hidden => "silent",
+			DiagnosticSeverity.Info => "suggestion",
+			DiagnosticSeverity.Warning => "warning",
+			DiagnosticSeverity.Error => "error",
+			_ => throw new Exception($"Severity '{severity}' is not supported"),
+		};
 
-			foreach (var line in lines)
-			{
-				try
-				{
-					if (line.StartsWith('#'))
-					{
-						if (line.StartsWith("# Enabled: ", StringComparison.Ordinal))
-						{
-							continue;
-						}
+	internal sealed record AnalyzerConfiguration(string Id, string[] Comments, DiagnosticSeverity? Severity);
 
-						if (line.StartsWith("# Default severity: ", StringComparison.Ordinal))
-						{
-							continue;
-						}
-
-						if (line.StartsWith("# Help link: ", StringComparison.Ordinal))
-						{
-							continue;
-						}
-
-						currentComment.Add(line);
-						continue;
-					}
-
-					if (line.StartsWith("is_global", StringComparison.Ordinal))
-					{
-						continue;
-					}
-
-					if (line.StartsWith("global_level", StringComparison.Ordinal))
-					{
-						continue;
-					}
-
-					var match = Regex.Match(line, @"^dotnet_diagnostic\.(?<RuleId>.+?).severity\s*=\s*(?<Severity>[a-z]+)");
-					if (match.Success)
-					{
-						DiagnosticSeverity? diagnosticSeverity = null;
-						var severityValue = match.Groups["Severity"].Value;
-						if (severityValue == "silent")
-						{
-							diagnosticSeverity = DiagnosticSeverity.Hidden;
-						}
-						else if (severityValue == "suggestion")
-						{
-							diagnosticSeverity = DiagnosticSeverity.Info;
-						}
-						else if (Enum.TryParse<DiagnosticSeverity>(severityValue, ignoreCase: true, out var severity))
-						{
-							diagnosticSeverity = severity;
-						}
-
-						rules.Add(
-							new AnalyzerConfiguration(match.Groups["RuleId"].Value, currentComment.Skip(1).ToArray(), diagnosticSeverity)
-						);
-					}
-					else
-					{
-						foreach (var comment in currentComment)
-						{
-							unknowns.Add(comment);
-						}
-
-						if (rules.Count == 0 || !string.IsNullOrEmpty(line))
-						{
-							unknowns.Add(line);
-						}
-					}
-				}
-				finally
-				{
-					if (!line.StartsWith('#'))
-					{
-						currentComment.Clear();
-					}
-				}
-			}
-		}
-		catch { }
-
-		return (rules.ToArray(), unknowns.ToArray());
-	}
+	internal sealed record AnalyzerRule(
+		string Id,
+		string Title,
+		string? Url,
+		bool EnabledByDefault,
+		DiagnosticSeverity DefaultSeverity,
+		DiagnosticSeverity? DefaultEffectiveSeverity,
+		string TypeName,
+		string AssemblyName
+	);
 }
-
-internal sealed record AnalyzerConfiguration(string Id, string[] Comments, DiagnosticSeverity? Severity);
-
-internal sealed record AnalyzerRule(
-	string Id,
-	string Title,
-	string? Url,
-	bool EnabledByDefault,
-	DiagnosticSeverity DefaultSeverity,
-	DiagnosticSeverity? DefaultEffectiveSeverity,
-	string TypeName,
-	string AssemblyName
-);

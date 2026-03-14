@@ -9,6 +9,7 @@
 	<ItemGroup>
 		<PackageReference Include="Ardalis.GuardClauses" />
 		<PackageReference Include="ConsoleTables" />
+		<PackageReference Include="CsvHelper" />
 		<PackageReference Include="DeclarativeCommandLine" />
 		<PackageReference Include="DeclarativeCommandLine.Generator" />
 		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />

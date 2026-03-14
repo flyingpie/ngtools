@@ -18,11 +18,6 @@ public static class Log
 	{
 		return Guard
 			.Against.Null(services)
-			.Configure<SimpleConsoleFormatterOptions>(opts =>
-			{
-				//
-				opts.SingleLine = true;
-			})
 			.AddLogging(conf =>
 			{
 				conf.SetMinimumLevel(LogLevel.Trace)

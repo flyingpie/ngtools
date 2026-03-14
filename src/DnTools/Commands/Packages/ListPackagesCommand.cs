@@ -8,8 +8,8 @@ using Spectre.Console;
 
 namespace DnTools.Commands.Packages;
 
-[Command("list", Parent = typeof(PackagesCommand))]
-public class ListPackagesCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCommand
+[Command("list", Parent = typeof(PackagesCommand), Description = "List packages referenced by projects in the specified directory.")]
+public class ListPackagesCommand : AppBaseCommand, IAsyncCommand
 {
 	private readonly ILogger _log = Log.For<ListPackagesCommand>();
 
@@ -19,9 +19,6 @@ public class ListPackagesCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCom
 	[Option(Description = "Filter packages to update.")]
 	public string? PackageId { get; set; }
 
-	// [Option(Aliases = ["-o"], Description = "Write list to a CSV file.")]
-	// public string? OutputCsv { get; set; }
-
 	[Option(Description = "Show only packages that cannot be found in a source.")]
 	public bool MissingOnly { get; set; }
 
@@ -30,70 +27,76 @@ public class ListPackagesCommand(IOutputWriter outp) : AppBaseCommand, IAsyncCom
 
 	public async Task ExecuteAsync(CancellationToken ct = default)
 	{
-		PathToProjects = Path.GetFullPath(this.PathToProjects);
+		// Resolve path.
+		PathToProjects = Path.GetFullPath(PathToProjects);
 
-		var packageIdFilter = new Filter(this.PackageId);
+		// Setup package filter.
+		var packageIdFilter = new Filter(PackageId);
+
+		// Find packages in project files.
 		var packagesFromDirectory = CsProj
-			.GetCSProjPackagesFromDirectory(this.PathToProjects)
+			.GetCSProjPackagesFromDirectory(PathToProjects)
 			.Where(pkg => pkg.VersionParsed != null)
-			.GroupBy(pkg => pkg.PackageId).Select(grp => grp.First())
-			.OrderBy(pkg => pkg.PackageId)
-		;
+			.OrderBy(pkg => pkg.PackageId);
+
 		var rows = new List<Row>();
 
 		foreach (var packageRef in packagesFromDirectory.Where(p => p.VersionParsed != null))
 		{
-			_log.LogInformation("Pkg: {Package} {Version}", packageRef.PackageId, packageRef.VersionParsed?.Version);
-
-			var package = packageRef;
-			if (packageIdFilter.IsMatch(package.PackageId))
+			// See if the package matches the filter.
+			if (!packageIdFilter.IsMatch(packageRef.PackageId))
 			{
-				var nugetClient = NuGetClient.UsingSettingsFromDir(Path.GetDirectoryName(package.PathToCsProj));
+				continue;
+			}
 
-				var getPackageUpdate = await nugetClient.CheckForPackageUpdateAsync(package.PackageId, package.VersionParsed);
+			// Create NuGet client for the directory that contains the package reference.
+			// This makes sure we get the same repository configuration (e.g. from nuget.config files).
+			var nugetClient = NuGetClient.UsingSettingsFromDir(Path.GetDirectoryName(packageRef.PathToCsProj));
 
-				if (MissingOnly && (SemanticVersion)getPackageUpdate.LatestVersion != (SemanticVersion)null)
-				{
-					continue;
-				}
+			var pkgUpd = await nugetClient.CheckForPackageUpdateAsync(packageRef.PackageId, packageRef.VersionParsed);
 
-				if (WithUpdatesOnly && !getPackageUpdate.HasUpdate && !getPackageUpdate.HasUpdateSameMajor)
-				{
-					continue;
-				}
+			// The "missing from repositories" filter
+			if (MissingOnly && pkgUpd.LatestVersion != null)
+			{
+				continue;
+			}
 
-				ListPackagesCommand.Row row1 = new ListPackagesCommand.Row();
-				row1.PackageId = getPackageUpdate.PackageId;
-				string pathToCsProj = package.PathToCsProj;
-				int length1 = pathToCsProj.Length;
-				int length2 = this.PathToProjects.Length;
-				int num = length2;
-				int length3 = length1 - num;
-				row1.PathToCsProj = pathToCsProj.Substring(length2, length3);
-				row1.CurrentVersion = getPackageUpdate.CurrentVersion;
-				row1.LatestVersion = ((object)getPackageUpdate.LatestVersion)?.ToString() ?? "! (not found)";
-				row1.LatestVersionSameMajor = ((object)getPackageUpdate.LatestVersionSameMajor)?.ToString() ?? "! (not found)";
-				row1.Sources = string.Join(
-					", ",
-					nugetClient.PackageSources.Select<PackageSource, string>((Func<PackageSource, string>)(src => src.Name))
-				);
-				rows.Add(row1);
-				if ((SemanticVersion)getPackageUpdate.LatestVersion != (SemanticVersion)null)
-					row1.LatestVersion = $"{(getPackageUpdate.HasUpdate ? "^ " : "  ")}{getPackageUpdate.LatestVersion}";
-				if ((SemanticVersion)getPackageUpdate.LatestVersionSameMajor != (SemanticVersion)null)
-					row1.LatestVersionSameMajor =
-						$"{(getPackageUpdate.HasUpdateSameMajor ? "^ " : "  ")}{getPackageUpdate.LatestVersionSameMajor}";
-				if (
-					(SemanticVersion)getPackageUpdate.LatestVersion == (SemanticVersion)null
-					|| (SemanticVersion)getPackageUpdate.LatestVersionSameMajor == (SemanticVersion)null
-				)
-				{
-					row1.Upd = "!";
-				}
+			// The "package with updates" filter.
+			if (WithUpdatesOnly && !pkgUpd.HasUpdate && !pkgUpd.HasUpdateSameMajor)
+			{
+				continue;
+			}
+
+			var row1 = new Row()
+			{
+				PackageId = pkgUpd.PackageId,
+				PathToCsProj = packageRef.PathToCsProj[(PathToProjects.Length + 1)..],
+				CurrentVersion = pkgUpd.CurrentVersion,
+				LatestVersion = pkgUpd.LatestVersion?.ToString() ?? "! (not found)",
+				LatestVersionSameMajor = pkgUpd.LatestVersionSameMajor?.ToString() ?? "! (not found)",
+			};
+
+			row1.Sources = string.Join(", ", nugetClient.PackageSources.Select(src => src.Name));
+
+			rows.Add(row1);
+
+			if (pkgUpd.LatestVersion != null)
+			{
+				row1.LatestVersion = $"{(pkgUpd.HasUpdate ? "^ " : "  ")}{pkgUpd.LatestVersion}";
+			}
+
+			if (pkgUpd.LatestVersionSameMajor != null)
+			{
+				row1.LatestVersionSameMajor = $"{(pkgUpd.HasUpdateSameMajor ? "^ " : "  ")}{pkgUpd.LatestVersionSameMajor}";
+			}
+
+			if (pkgUpd.LatestVersion == null || pkgUpd.LatestVersionSameMajor == null)
+			{
+				row1.Upd = "!";
 			}
 		}
 
-		outp.Print(rows);
+		Output.Print(rows);
 	}
 
 	public class Row
